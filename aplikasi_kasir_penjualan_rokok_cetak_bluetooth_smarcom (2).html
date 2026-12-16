@@ -1,0 +1,2670 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kasir Rokok & Bluetooth Smarcom</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Styling khusus untuk cetak struk thermal browser (window.print) */
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #print-receipt-area,
+      #print-receipt-area * {
+        visibility: visible !important;
+      }
+      #print-receipt-area {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 58mm !important;
+        max-width: 58mm !important;
+        padding: 2mm !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-family: 'JetBrains Mono', monospace !important;
+        font-size: 10px !important;
+        line-height: 1.35 !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      @page {
+        margin: 0;
+        size: auto;
+      }
+    }
+
+    /* Scrollbar halus */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Aman untuk notch/navigation bar HP Android */
+    .pb-safe {
+      padding-bottom: env(safe-area-inset-bottom, 0.75rem);
+    }
+    body {
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col pb-24 md:pb-6">
+
+  <!-- Toast / Notifikasi Melayang (Pengganti alert) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- Header Utama -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3.5 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-extrabold text-base sm:text-lg shadow-inner">
+          RK
+        </div>
+        <div class="min-w-0">
+          <h1 id="header-store-name" class="text-sm sm:text-lg font-bold tracking-tight leading-tight truncate">
+            Kasir Rokok Grosir & Eceran
+          </h1>
+          <p class="text-[11px] sm:text-xs text-slate-300 flex items-center gap-1.5 mt-0.5">
+            <span class="hidden sm:inline">Satuan Pack &amp; Tim</span>
+            <span class="hidden sm:inline">•</span>
+            <span id="bluetooth-status-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
+              <span id="bt-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+              <span id="bt-status-text">BT: Belum Terhubung</span>
+            </span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Aksi Cepat Printer Bluetooth -->
+      <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+        <button
+          id="btn-connect-bt"
+          type="button"
+          class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-3.5 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white transition shadow-sm"
+        >
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11" />
+          </svg>
+          <span id="btn-connect-bt-label">Hubungkan Smarcom BT</span>
+        </button>
+        <button
+          id="btn-test-bt"
+          type="button"
+          title="Test Print Struk Uji Coba"
+          class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-amber-300 border border-slate-700 transition"
+        >
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          <span>Tes</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigasi Tab Desktop / Tablet -->
+    <div class="hidden md:block bg-slate-950/70 border-t border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 sm:gap-2 overflow-x-auto">
+        <button
+          data-tab="kasir"
+          type="button"
+          class="tab-btn whitespace-nowrap px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-amber-400 text-amber-400 transition"
+        >
+          🛒 Kasir / Transaksi
+        </button>
+        <button
+          data-tab="produk"
+          type="button"
+          class="tab-btn whitespace-nowrap px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white transition"
+        >
+          🚬 Data Rokok &amp; Stok
+        </button>
+        <button
+          data-tab="riwayat"
+          type="button"
+          class="tab-btn whitespace-nowrap px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white transition"
+        >
+          🧾 Riwayat &amp; Omset Harian
+        </button>
+        <button
+          data-tab="pengaturan"
+          type="button"
+          class="tab-btn whitespace-nowrap px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white transition"
+        >
+          ⚙️ Toko &amp; Panduan Smarcom
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Konten Utama -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-3.5 sm:py-5 space-y-4 sm:space-y-5">
+
+    <!-- Ringkasan Omset Hari Ini -->
+    <section aria-label="Ringkasan Omset Hari Ini" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 sm:p-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-100">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Ringkasan Omset Hari Ini</h2>
+          </div>
+          <p id="today-omset-date-label" class="text-[11px] sm:text-xs text-slate-500 mt-0.5">Memuat tanggal...</p>
+        </div>
+        <div class="grid grid-cols-2 sm:flex items-center gap-2">
+          <button
+            id="btn-print-today-recap-bt"
+            type="button"
+            class="px-3 py-2 sm:py-1.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white transition cursor-pointer"
+          >
+            📶 Cetak Omset (BT)
+          </button>
+          <button
+            id="btn-print-today-recap-browser"
+            type="button"
+            class="px-3 py-2 sm:py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-800 transition cursor-pointer"
+          >
+            🖨️ Print Browser
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+        <div class="col-span-2 sm:col-span-1 rounded-xl bg-emerald-50/80 border border-emerald-200/80 p-3 sm:p-3.5">
+          <span class="block text-[11px] sm:text-xs font-semibold text-emerald-800">Total Omset Hari Ini</span>
+          <span id="today-omset-total" class="block text-xl sm:text-2xl font-extrabold font-mono text-emerald-950 mt-0.5">Rp 0</span>
+        </div>
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 sm:p-3.5">
+          <span class="block text-[11px] sm:text-xs font-semibold text-slate-600">Transaksi Hari Ini</span>
+          <span id="today-trx-count" class="block text-base sm:text-2xl font-extrabold font-mono text-slate-900 mt-0.5">0 Transaksi</span>
+        </div>
+        <div class="rounded-xl bg-amber-50/80 border border-amber-200/80 p-3 sm:p-3.5">
+          <span class="block text-[11px] sm:text-xs font-semibold text-amber-900">Terjual Hari Ini</span>
+          <span id="today-sold-summary" class="block text-sm sm:text-lg font-extrabold font-mono text-amber-950 mt-0.5">0 Pack</span>
+          <span id="today-sold-detail" class="block text-[10px] sm:text-[11px] text-amber-800 mt-0.5">0 Pack • 0 Tim</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 1: KASIR / TRANSAKSI ==================== -->
+    <section id="tab-kasir" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+      <!-- Kolom Kiri: Pilih Produk Rokok -->
+      <div class="lg:col-span-7 flex flex-col gap-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 sm:p-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">Pilih Rokok untuk Dijual</h2>
+              <p class="text-xs text-slate-500">Tap tombol <strong>+ 1 Pack</strong> / <strong>+ 1 Tim</strong> atau pilih jumlah di bawah</p>
+            </div>
+            <div class="relative w-full sm:w-64">
+              <input
+                id="kasir-search"
+                type="text"
+                placeholder="Cari nama rokok..."
+                class="w-full pl-9 pr-3 py-2.5 sm:py-2 text-sm rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none transition"
+              />
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3 sm:top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- Form Pilih Cepat -->
+          <form id="quick-add-form" class="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3 sm:p-3.5 mb-4 grid grid-cols-2 sm:grid-cols-12 gap-2.5 sm:gap-3 items-end">
+            <div class="col-span-2 sm:col-span-5">
+              <label for="select-rokok" class="block text-xs font-semibold text-slate-700 mb-1">Nama Rokok</label>
+              <select
+                id="select-rokok"
+                class="w-full px-3 py-2.5 sm:py-2 text-sm bg-white rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none"
+              ></select>
+            </div>
+
+            <div class="col-span-1 sm:col-span-3">
+              <label for="select-satuan" class="block text-xs font-semibold text-slate-700 mb-1">Satuan Jual</label>
+              <select
+                id="select-satuan"
+                class="w-full px-3 py-2.5 sm:py-2 text-sm bg-white rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none"
+              >
+                <option value="pack">Pack</option>
+                <option value="tim">Tim</option>
+              </select>
+            </div>
+
+            <div class="col-span-1 sm:col-span-2">
+              <label for="input-qty" class="block text-xs font-semibold text-slate-700 mb-1">Jumlah</label>
+              <input
+                id="input-qty"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                value="1"
+                class="w-full px-3 py-2.5 sm:py-2 text-sm font-mono bg-white rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none"
+              />
+            </div>
+
+            <div class="col-span-2 sm:col-span-2">
+              <button
+                type="submit"
+                class="w-full py-2.5 sm:py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-bold text-sm shadow-sm transition cursor-pointer"
+              >
+                + Tambah ke Keranjang
+              </button>
+            </div>
+
+            <!-- Info Harga Satuan & Stok Terpilih -->
+            <div id="selected-rokok-info" class="col-span-2 sm:col-span-12 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 pt-1.5 border-t border-amber-200/70">
+              <span>Pilih rokok untuk melihat stok &amp; harga</span>
+            </div>
+          </form>
+
+          <!-- Daftar Kartu Produk Rokok -->
+          <div id="kasir-product-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[480px] overflow-y-auto pr-0.5"></div>
+        </div>
+      </div>
+
+      <!-- Kolom Kanan: Keranjang & Pembayaran -->
+      <div id="kasir-cart-section" class="lg:col-span-5 flex flex-col gap-4 scroll-mt-24">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 sm:p-4 flex flex-col">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">Keranjang Transaksi</h2>
+              <p id="cart-item-count" class="text-xs text-slate-500">0 item dipilih</p>
+            </div>
+            <button
+              id="btn-clear-cart"
+              type="button"
+              class="text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-lg transition"
+            >
+              Kosongkan
+            </button>
+          </div>
+
+          <!-- Item Keranjang -->
+          <div id="cart-items-container" class="space-y-2.5 max-h-[300px] overflow-y-auto pr-0.5 mb-4">
+            <div class="text-center py-8 text-slate-400 text-sm border border-dashed border-slate-200 rounded-xl">
+              Keranjang masih kosong. Tambahkan rokok dari atas/kiri.
+            </div>
+          </div>
+
+          <!-- Ringkasan & Pembayaran -->
+          <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between text-sm">
+              <span class="text-slate-600 font-medium">Total Belanja</span>
+              <span id="cart-total-display" class="text-xl font-extrabold text-slate-900 font-mono">Rp 0</span>
+            </div>
+
+            <div>
+              <label for="input-bayar" class="block text-xs font-semibold text-slate-700 mb-1">Uang Bayar (Rp)</label>
+              <input
+                id="input-bayar"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                step="500"
+                placeholder="Masukkan nominal uang diterima..."
+                class="w-full px-3.5 py-3 sm:py-2.5 text-base font-mono font-bold bg-white rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none"
+              />
+              <!-- Tombol Uang Pas / Pecahan Cepat -->
+              <div class="grid grid-cols-5 gap-1.5 mt-2">
+                <button type="button" data-quick-pay="pas" class="quick-pay-btn py-2 px-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 active:scale-95 transition">
+                  Pas
+                </button>
+                <button type="button" data-quick-pay="20000" class="quick-pay-btn py-2 px-1 rounded-lg text-xs font-semibold bg-slate-200 text-slate-700 hover:bg-slate-300 active:scale-95 transition">
+                  20rb
+                </button>
+                <button type="button" data-quick-pay="50000" class="quick-pay-btn py-2 px-1 rounded-lg text-xs font-semibold bg-slate-200 text-slate-700 hover:bg-slate-300 active:scale-95 transition">
+                  50rb
+                </button>
+                <button type="button" data-quick-pay="100000" class="quick-pay-btn py-2 px-1 rounded-lg text-xs font-semibold bg-slate-200 text-slate-700 hover:bg-slate-300 active:scale-95 transition">
+                  100rb
+                </button>
+                <button type="button" data-quick-pay="200000" class="quick-pay-btn py-2 px-1 rounded-lg text-xs font-semibold bg-slate-200 text-slate-700 hover:bg-slate-300 active:scale-95 transition">
+                  200rb
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-slate-200">
+              <span class="text-sm font-semibold text-slate-700">Kembalian</span>
+              <span id="cart-kembalian-display" class="text-lg font-extrabold font-mono text-emerald-700">Rp 0</span>
+            </div>
+
+            <!-- Opsi Auto Cetak Setelah Bayar -->
+            <label class="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer py-1">
+              <input id="auto-print-bt" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              <span>Otomatis cetak struk Bluetooth Smarcom saat proses bayar</span>
+            </label>
+
+            <!-- Tombol Proses Transaksi -->
+            <div class="pt-1">
+              <button
+                id="btn-checkout"
+                type="button"
+                class="w-full py-3.5 sm:py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-bold text-sm sm:text-base shadow-sm transition cursor-pointer"
+              >
+                💳 Proses Bayar &amp; Simpan Struk
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: MANAJEMEN PRODUK ROKOK (CRUD) ==================== -->
+    <section id="tab-produk" class="tab-panel hidden space-y-4 sm:space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        <!-- Form Tambah / Edit Rokok -->
+        <div id="product-form-card" class="lg:col-span-5 scroll-mt-24">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 id="product-form-title" class="text-base sm:text-lg font-bold text-slate-900">Tambah Produk Rokok</h2>
+                <p class="text-xs text-slate-500">Isi nama, stok pack/tim, dan harga jual sendiri</p>
+              </div>
+              <button
+                id="btn-cancel-edit"
+                type="button"
+                class="hidden text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 px-3 py-1.5 rounded-lg"
+              >
+                Batal Edit
+              </button>
+            </div>
+
+            <form id="product-form" class="space-y-3.5">
+              <input type="hidden" id="prod-id" />
+
+              <div>
+                <label for="prod-name" class="block text-xs font-semibold text-slate-700 mb-1">Nama Rokok *</label>
+                <input
+                  id="prod-name"
+                  type="text"
+                  required
+                  placeholder="Contoh: Sampoerna Mild 16 / Surya 12"
+                  class="w-full px-3.5 py-2.5 sm:py-2 text-sm rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none"
+                />
+              </div>
+
+              <!-- Pengaturan Isi per Tim -->
+              <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-3">
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label for="prod-pack-per-tim" class="block text-xs font-semibold text-slate-700 mb-1">
+                      Isi 1 Tim (Pack)
+                    </label>
+                    <input
+                      id="prod-pack-per-tim"
+                      type="number"
+                      inputmode="numeric"
+                      min="1"
+                      value="10"
+                      required
+                      class="w-full px-3 py-2.5 sm:py-2 text-sm font-mono bg-white rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label for="prod-stok-pack" class="block text-xs font-semibold text-slate-700 mb-1">
+                      Stok (Satuan Pack)
+                    </label>
+                    <input
+                      id="prod-stok-pack"
+                      type="number"
+                      inputmode="numeric"
+                      min="0"
+                      value="0"
+                      required
+                      class="w-full px-3 py-2.5 sm:py-2 text-sm font-mono bg-white rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none"
+                    />
+                  </div>
+                </div>
+
+                <!-- Input Bantu Tambah Stok Tim -->
+                <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-xs text-slate-600">
+                    Setara: <strong id="calc-tim-preview" class="font-mono text-slate-900">0.0 Tim</strong>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <input
+                      id="helper-add-tim"
+                      type="number"
+                      inputmode="numeric"
+                      min="1"
+                      placeholder="+Tim"
+                      class="w-16 px-2 py-1.5 text-xs font-mono bg-white border border-slate-300 rounded-lg"
+                    />
+                    <button
+                      id="btn-add-tim-to-pack"
+                      type="button"
+                      class="px-3 py-1.5 text-xs font-semibold bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg transition"
+                    >
+                      + Ke Stok Pack
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Harga Jual per Pack & per Tim -->
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="prod-harga-pack" class="block text-xs font-semibold text-slate-700 mb-1">
+                    Harga / Pack (Rp) *
+                  </label>
+                  <input
+                    id="prod-harga-pack"
+                    type="number"
+                    inputmode="numeric"
+                    min="0"
+                    step="100"
+                    required
+                    placeholder="0"
+                    class="w-full px-3 py-2.5 sm:py-2 text-sm font-mono rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none"
+                  />
+                </div>
+                <div>
+                  <label for="prod-harga-tim" class="block text-xs font-semibold text-slate-700 mb-1">
+                    Harga / Tim (Rp) *
+                  </label>
+                  <input
+                    id="prod-harga-tim"
+                    type="number"
+                    inputmode="numeric"
+                    min="0"
+                    step="100"
+                    required
+                    placeholder="0"
+                    class="w-full px-3 py-2.5 sm:py-2 text-sm font-mono rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none"
+                  />
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between text-xs text-slate-500">
+                <span>Bisa isi manual atau hitung otomatis</span>
+                <button
+                  id="btn-auto-harga-tim"
+                  type="button"
+                  class="text-amber-700 hover:underline font-semibold py-1"
+                >
+                  Hitung (Pack × Isi Tim)
+                </button>
+              </div>
+
+              <button
+                type="submit"
+                id="btn-save-product"
+                class="w-full py-3 sm:py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-bold text-sm shadow-sm transition cursor-pointer"
+              >
+                Simpan Data Rokok
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Tabel (Desktop) & Kartu (Mobile Android) Daftar Rokok -->
+        <div class="lg:col-span-7">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-base sm:text-lg font-bold text-slate-900">Daftar Stok &amp; Harga Rokok</h2>
+                <p id="product-summary-text" class="text-xs text-slate-500">Total 0 jenis rokok</p>
+              </div>
+              <div class="flex items-center gap-2 w-full sm:w-auto">
+                <input
+                  id="product-filter-input"
+                  type="text"
+                  placeholder="Cari rokok..."
+                  class="flex-1 sm:w-44 px-3 py-2 sm:py-1.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:border-amber-500 outline-none"
+                />
+                <button
+                  id="btn-clear-all-products"
+                  type="button"
+                  class="shrink-0 px-3 py-2 sm:py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl border border-rose-200 transition"
+                >
+                  Kosongkan
+                </button>
+              </div>
+            </div>
+
+            <!-- Tampilan Kartu Khusus Mobile Android (< md) -->
+            <div id="product-mobile-cards" class="md:hidden space-y-2.5"></div>
+
+            <!-- Tampilan Tabel Khusus Desktop/Tablet (>= md) -->
+            <div class="hidden md:block overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50">
+                    <th class="py-2.5 px-3 rounded-tl-xl">Nama Rokok</th>
+                    <th class="py-2.5 px-3">Stok (Pack &amp; Tim)</th>
+                    <th class="py-2.5 px-3">Harga / Pack</th>
+                    <th class="py-2.5 px-3">Harga / Tim</th>
+                    <th class="py-2.5 px-3 text-right rounded-tr-xl">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="product-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: RIWAYAT STRUK & OMSET HARIAN ==================== -->
+    <section id="tab-riwayat" class="tab-panel hidden space-y-4 sm:space-y-5">
+      <!-- Rekap Omset Harian / Total Penjualan per Hari -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Rekap Omset Harian / Penjualan per Hari</h2>
+            <p class="text-xs text-slate-500">Pilih tanggal tertentu untuk tutup kasir atau lihat seluruh rekap harian</p>
+          </div>
+
+          <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+            <div class="col-span-2 sm:col-span-1 flex items-center gap-2">
+              <label for="filter-omset-date" class="text-xs font-semibold text-slate-700 shrink-0">Tanggal:</label>
+              <input
+                id="filter-omset-date"
+                type="date"
+                class="flex-1 px-3 py-2 sm:py-1.5 text-xs sm:text-sm font-mono rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none bg-white"
+              />
+            </div>
+            <button
+              id="btn-reset-omset-date"
+              type="button"
+              class="col-span-2 sm:col-span-1 px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+            >
+              Semua Hari
+            </button>
+            <button
+              id="btn-print-selected-recap-bt"
+              type="button"
+              class="px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition cursor-pointer"
+            >
+              📶 Cetak Rekap BT
+            </button>
+            <button
+              id="btn-print-selected-recap-browser"
+              type="button"
+              class="px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-xl bg-slate-800 hover:bg-slate-700 text-white transition cursor-pointer"
+            >
+              🖨️ Print Browser
+            </button>
+          </div>
+        </div>
+
+        <!-- Ringkasan Tanggal Terpilih -->
+        <div id="selected-date-recap-banner" class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
+          <div>
+            <span class="text-slate-500">Rekap Ditampilkan:</span>
+            <strong id="recap-scope-label" class="text-slate-900 ml-1">Semua Hari</strong>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 sm:gap-4 font-mono">
+            <span>Trx: <strong id="recap-scope-trx">0</strong></span>
+            <span>Terjual: <strong id="recap-scope-units">0 Pack</strong></span>
+            <span>Omset: <strong id="recap-scope-omset" class="text-emerald-700 font-extrabold">Rp 0</strong></span>
+          </div>
+        </div>
+
+        <!-- Kartu Rekap Omset Khusus Mobile Android (< md) -->
+        <div id="daily-omset-mobile-cards" class="md:hidden space-y-2.5"></div>
+
+        <!-- Tabel Omset Harian Khusus Desktop/Tablet (>= md) -->
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50">
+                <th class="py-2.5 px-3 rounded-tl-xl">Tanggal</th>
+                <th class="py-2.5 px-3">Jumlah Transaksi</th>
+                <th class="py-2.5 px-3">Total Item Terjual</th>
+                <th class="py-2.5 px-3">Total Omset Harian</th>
+                <th class="py-2.5 px-3 text-right rounded-tr-xl">Cetak Rekap</th>
+              </tr>
+            </thead>
+            <tbody id="daily-omset-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Riwayat Struk Transaksi -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Riwayat Transaksi &amp; Cetak Ulang Struk</h2>
+            <p id="history-summary" class="text-xs text-slate-500">0 transaksi tersimpan</p>
+          </div>
+          <button
+            id="btn-clear-history"
+            type="button"
+            class="self-start sm:self-auto px-3 py-2 sm:py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl border border-rose-200 transition"
+          >
+            Hapus Riwayat
+          </button>
+        </div>
+
+        <div id="history-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: PENGATURAN TOKO & PANDUAN SMARCOM ==================== -->
+    <section id="tab-pengaturan" class="tab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+      <div class="lg:col-span-6 space-y-4 sm:space-y-5">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900 mb-1">Identitas Toko di Struk</h2>
+          <p class="text-xs text-slate-500 mb-4">Teks ini akan dicetak pada bagian atas dan bawah struk</p>
+          <form id="store-settings-form" class="space-y-3.5">
+            <div>
+              <label for="cfg-store-name" class="block text-xs font-semibold text-slate-700 mb-1">Nama Toko / Lapak</label>
+              <input
+                id="cfg-store-name"
+                type="text"
+                required
+                class="w-full px-3.5 py-2.5 sm:py-2 text-sm rounded-xl border border-slate-300 focus:border-amber-500 outline-none"
+              />
+            </div>
+            <div>
+              <label for="cfg-store-address" class="block text-xs font-semibold text-slate-700 mb-1">Alamat / Lokasi</label>
+              <input
+                id="cfg-store-address"
+                type="text"
+                class="w-full px-3.5 py-2.5 sm:py-2 text-sm rounded-xl border border-slate-300 focus:border-amber-500 outline-none"
+              />
+            </div>
+            <div>
+              <label for="cfg-store-phone" class="block text-xs font-semibold text-slate-700 mb-1">No. HP / WhatsApp</label>
+              <input
+                id="cfg-store-phone"
+                type="text"
+                inputmode="tel"
+                class="w-full px-3.5 py-2.5 sm:py-2 text-sm rounded-xl border border-slate-300 focus:border-amber-500 outline-none"
+              />
+            </div>
+            <div>
+              <label for="cfg-store-footer" class="block text-xs font-semibold text-slate-700 mb-1">Catatan Kaki Struk</label>
+              <input
+                id="cfg-store-footer"
+                type="text"
+                class="w-full px-3.5 py-2.5 sm:py-2 text-sm rounded-xl border border-slate-300 focus:border-amber-500 outline-none"
+              />
+            </div>
+            <div>
+              <label for="cfg-paper-width" class="block text-xs font-semibold text-slate-700 mb-1">Lebar Kertas Thermal</label>
+              <select
+                id="cfg-paper-width"
+                class="w-full px-3.5 py-2.5 sm:py-2 text-sm rounded-xl border border-slate-300 focus:border-amber-500 outline-none bg-white"
+              >
+                <option value="32">58mm (32 karakter / baris — Standar Smarcom)</option>
+                <option value="48">80mm (48 karakter / baris)</option>
+              </select>
+            </div>
+
+            <button
+              type="submit"
+              class="w-full py-3 sm:py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-bold text-sm transition cursor-pointer"
+            >
+              Simpan Pengaturan Toko
+            </button>
+          </form>
+        </div>
+
+        <!-- Pengaturan Lanjutan UUID Bluetooth -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+          <h3 class="text-sm font-bold text-slate-900 mb-1">UUID GATT Printer Bluetooth (Opsional)</h3>
+          <p class="text-xs text-slate-500 mb-3">
+            Secara bawaan aplikasi memindai layanan Serial/Printer umum. Jika printer Smarcom Anda menggunakan UUID tertentu, Anda bisa menyesuaikannya di sini.
+          </p>
+          <div class="space-y-2.5 text-xs">
+            <div>
+              <label for="cfg-bt-service" class="block font-semibold text-slate-700 mb-1">Service UUID</label>
+              <input id="cfg-bt-service" type="text" class="w-full px-3 py-2 font-mono rounded-lg border border-slate-300" />
+            </div>
+            <div>
+              <label for="cfg-bt-char" class="block font-semibold text-slate-700 mb-1">Characteristic UUID (Write)</label>
+              <input id="cfg-bt-char" type="text" class="w-full px-3 py-2 font-mono rounded-lg border border-slate-300" />
+            </div>
+            <div class="flex gap-2 pt-1">
+              <button id="btn-save-bt-uuid" type="button" class="px-3.5 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-500 transition">
+                Simpan UUID
+              </button>
+              <button id="btn-reset-bt-uuid" type="button" class="px-3.5 py-2 rounded-lg bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200 transition">
+                Reset Default
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panduan Koneksi Printer Bluetooth Smarcom & Preview Struk -->
+      <div class="lg:col-span-6 space-y-4 sm:space-y-5">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900 mb-2">Panduan Cetak di HP Android &amp; Smarcom</h2>
+          <ol class="list-decimal list-inside space-y-2 text-xs sm:text-sm text-slate-700 leading-relaxed">
+            <li>
+              <strong>Nyalakan Printer &amp; Bluetooth + Lokasi (GPS) HP Android:</strong> Android mewajibkan izin <strong>Lokasi/GPS</strong> aktif agar Chrome dapat memindai perangkat Bluetooth BLE seperti Smarcom.
+            </li>
+            <li>
+              <strong>Buka Menggunakan Google Chrome Android:</strong> Pastikan halaman dibuka lewat <strong>HTTPS</strong> (atau localhost) agar fitur Web Bluetooth aktif.
+            </li>
+            <li>
+              <strong>Hubungkan Printer:</strong> Tap tombol <strong>"Hubungkan Smarcom BT"</strong> di bagian atas, lalu pilih nama printer Smarcom Anda.
+            </li>
+            <li>
+              <strong>Alternatif Cetak:</strong> Jika menggunakan aplikasi pihak ketiga (seperti RawBT / Printer+), gunakan tombol <strong>"Salin Teks"</strong> atau <strong>"Cetak Browser"</strong>.
+            </li>
+          </ol>
+
+          <div class="mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+            <strong>Tips Android:</strong> Jika nama printer Smarcom tidak muncul saat dipindai, coba nyalakan <strong>Lokasi (GPS)</strong> di panel cepat HP Android Anda lalu tekan Hubungkan kembali.
+          </div>
+        </div>
+
+        <!-- Pratinjau Struk Terakhir -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="text-sm font-bold text-slate-900">Pratinjau Struk Terakhir</h3>
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                id="btn-preview-print-browser"
+                type="button"
+                class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white transition"
+              >
+                🖨️ Cetak Browser
+              </button>
+              <button
+                id="btn-preview-print-bt"
+                type="button"
+                class="px-3 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition"
+              >
+                📶 Cetak BT Smarcom
+              </button>
+              <button
+                id="btn-copy-receipt-text"
+                type="button"
+                class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition"
+              >
+                📋 Salin Teks
+              </button>
+            </div>
+          </div>
+
+          <!-- Area Struk untuk Browser Print & Preview -->
+          <div id="print-receipt-area" class="bg-slate-50 border border-dashed border-slate-300 rounded-xl p-4 font-mono text-xs text-slate-900 whitespace-pre-wrap leading-snug max-w-[320px] mx-auto"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Floating Bar Keranjang Cepat di HP Android -->
+  <div id="mobile-floating-cart-bar" class="md:hidden fixed bottom-[62px] left-3 right-3 z-30 hidden">
+    <button
+      id="btn-scroll-to-cart"
+      type="button"
+      class="w-full bg-slate-900 text-white border border-slate-700 shadow-xl rounded-2xl px-4 py-3 flex items-center justify-between active:scale-[0.99] transition"
+    >
+      <div class="flex items-center gap-2.5">
+        <span id="mobile-float-badge" class="px-2.5 py-1 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs font-mono">
+          0 item
+        </span>
+        <div class="text-left">
+          <span class="block text-[10px] text-slate-400 leading-none">Total Keranjang</span>
+          <span id="mobile-float-total" class="block text-sm font-extrabold font-mono text-white mt-0.5">Rp 0</span>
+        </div>
+      </div>
+      <span class="inline-flex items-center gap-1 text-xs font-bold text-amber-400">
+        Bayar Sekarang ↓
+      </span>
+    </button>
+  </div>
+
+  <!-- Bottom Navigation Bar Khusus HP Android (< md) -->
+  <nav aria-label="Navigasi Utama Mobile" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-950 text-slate-300 border-t border-slate-800 shadow-2xl pb-safe">
+    <div class="grid grid-cols-4 h-15">
+      <button
+        data-tab="kasir"
+        type="button"
+        class="mobile-nav-btn flex flex-col items-center justify-center py-2 gap-0.5 text-amber-400 font-bold transition relative"
+      >
+        <span class="text-lg leading-none">🛒</span>
+        <span class="text-[11px]">Kasir</span>
+        <span id="nav-cart-dot" class="hidden absolute top-1.5 right-6 w-2 h-2 rounded-full bg-amber-400"></span>
+      </button>
+      <button
+        data-tab="produk"
+        type="button"
+        class="mobile-nav-btn flex flex-col items-center justify-center py-2 gap-0.5 text-slate-400 hover:text-white font-medium transition"
+      >
+        <span class="text-lg leading-none">🚬</span>
+        <span class="text-[11px]">Stok Rokok</span>
+      </button>
+      <button
+        data-tab="riwayat"
+        type="button"
+        class="mobile-nav-btn flex flex-col items-center justify-center py-2 gap-0.5 text-slate-400 hover:text-white font-medium transition"
+      >
+        <span class="text-lg leading-none">📊</span>
+        <span class="text-[11px]">Omset</span>
+      </button>
+      <button
+        data-tab="pengaturan"
+        type="button"
+        class="mobile-nav-btn flex flex-col items-center justify-center py-2 gap-0.5 text-slate-400 hover:text-white font-medium transition"
+      >
+        <span class="text-lg leading-none">⚙️</span>
+        <span class="text-[11px]">Toko &amp; BT</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Modal Struk Transaksi -->
+  <div id="receipt-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4 pb-safe">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-900">Struk Transaksi</h3>
+        <button id="btn-close-receipt-modal" type="button" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2.5 py-1">
+          ✕
+        </button>
+      </div>
+
+      <div id="modal-receipt-preview" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 font-mono text-xs text-slate-900 whitespace-pre-wrap max-h-64 sm:max-h-72 overflow-y-auto"></div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <button
+          id="modal-btn-print-bt"
+          type="button"
+          class="py-3 sm:py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition"
+        >
+          📶 Cetak BT Smarcom
+        </button>
+        <button
+          id="modal-btn-print-browser"
+          type="button"
+          class="py-3 sm:py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition"
+        >
+          🖨️ Cetak Browser
+        </button>
+        <button
+          id="modal-btn-copy-text"
+          type="button"
+          class="py-3 sm:py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition"
+        >
+          📋 Salin Struk
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Custom (Pengganti confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <h3 id="confirm-modal-title" class="text-base font-bold text-slate-900">Konfirmasi</h3>
+      <p id="confirm-modal-message" class="text-xs sm:text-sm text-slate-600 leading-relaxed"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="confirm-btn-cancel" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">
+          Batal
+        </button>
+        <button id="confirm-btn-ok" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white">
+          Ya, Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * APLIKASI KASIR PENJUALAN ROKOK & CETAK BLUETOOTH SMARCOM (ESC/POS)
+     * Penyimpanan: localStorage
+     * =========================================================================
+     */
+
+    const STORAGE_KEYS = {
+      PRODUCTS: 'rokok_kasir_products_v1',
+      HISTORY: 'rokok_kasir_history_v1',
+      SETTINGS: 'rokok_kasir_settings_v1',
+      BT_UUID: 'rokok_kasir_bt_uuid_v1',
+    };
+
+    const DEFAULT_BT_UUIDS = {
+      serviceUuid: '000018f0-0000-1000-8000-00805f9b34fb',
+      characteristicUuid: '00002af1-0000-1000-8000-00805f9b34fb',
+    };
+
+    const DEFAULT_PRODUCTS = [
+      {
+        id: 'prod-1',
+        name: 'Sampoerna Mild 16',
+        packPerTim: 10,
+        stokPack: 50,
+        hargaPack: 32000,
+        hargaTim: 315000,
+      },
+      {
+        id: 'prod-2',
+        name: 'Gudang Garam Surya 12',
+        packPerTim: 10,
+        stokPack: 40,
+        hargaPack: 24500,
+        hargaTim: 240000,
+      },
+      {
+        id: 'prod-3',
+        name: 'Djarum Super 12',
+        packPerTim: 10,
+        stokPack: 30,
+        hargaPack: 23500,
+        hargaTim: 230000,
+      },
+    ];
+
+    const DEFAULT_SETTINGS = {
+      storeName: 'Toko Rokok Berkah Jaya',
+      address: 'Jl. Pasar Baru No. 12',
+      phone: '0812-3456-7890',
+      footer: 'Terima kasih atas kunjungan Anda!',
+      paperCols: 32,
+    };
+
+    let state = {
+      activeTab: 'kasir',
+      products: [],
+      cart: [],
+      history: [],
+      settings: { ...DEFAULT_SETTINGS },
+      btUuid: { ...DEFAULT_BT_UUIDS },
+      activeReceipt: null,
+      confirmCallback: null,
+      bluetooth: {
+        device: null,
+        characteristic: null,
+        connected: false,
+      },
+    };
+
+    // ==================== UTILITAS FORMAT & NOTIFIKASI ====================
+    function formatRupiah(num) {
+      const n = Math.round(Number(num) || 0);
+      return 'Rp ' + n.toLocaleString('id-ID');
+    }
+
+    function formatNumberPlain(num) {
+      const n = Math.round(Number(num) || 0);
+      return n.toLocaleString('id-ID');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        error: 'bg-rose-600 text-white border-rose-500',
+        warning: 'bg-amber-500 text-slate-950 border-amber-400',
+        info: 'bg-slate-900 text-white border-slate-700',
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-semibold transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3400);
+    }
+
+    function showConfirm(title, message, onConfirm) {
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-message').textContent = message;
+      state.confirmCallback = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      state.confirmCallback = null;
+    }
+
+    // ==================== PENYIMPANAN LOCALSTORAGE ====================
+    function loadStateFromStorage() {
+      try {
+        const rawProducts = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
+        if (rawProducts !== null) {
+          state.products = JSON.parse(rawProducts);
+        } else {
+          state.products = [...DEFAULT_PRODUCTS];
+          saveProducts();
+        }
+
+        const rawHistory = localStorage.getItem(STORAGE_KEYS.HISTORY);
+        state.history = rawHistory ? JSON.parse(rawHistory) : [];
+
+        const rawSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+        state.settings = rawSettings
+          ? { ...DEFAULT_SETTINGS, ...JSON.parse(rawSettings) }
+          : { ...DEFAULT_SETTINGS };
+
+        const rawBt = localStorage.getItem(STORAGE_KEYS.BT_UUID);
+        state.btUuid = rawBt
+          ? { ...DEFAULT_BT_UUIDS, ...JSON.parse(rawBt) }
+          : { ...DEFAULT_BT_UUIDS };
+      } catch (err) {
+        console.error('Gagal memuat data localStorage:', err);
+        state.products = [...DEFAULT_PRODUCTS];
+        state.history = [];
+        state.settings = { ...DEFAULT_SETTINGS };
+      }
+    }
+
+    function saveProducts() {
+      localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(state.products));
+    }
+
+    function saveHistory() {
+      localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history));
+    }
+
+    function saveSettings() {
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
+    }
+
+    function saveBtUuid() {
+      localStorage.setItem(STORAGE_KEYS.BT_UUID, JSON.stringify(state.btUuid));
+    }
+
+    // ==================== HELPER KONVERSI STOK PACK & TIM ====================
+    function formatStokDetail(prod) {
+      const packPerTim = Math.max(1, Number(prod.packPerTim) || 10);
+      const totalPack = Math.max(0, Number(prod.stokPack) || 0);
+      const tim = Math.floor(totalPack / packPerTim);
+      const sisaPack = totalPack % packPerTim;
+      if (tim > 0 && sisaPack > 0) {
+        return `${totalPack} Pack (${tim} Tim + ${sisaPack} Pack)`;
+      } else if (tim > 0) {
+        return `${totalPack} Pack (${tim} Tim)`;
+      }
+      return `${totalPack} Pack`;
+    }
+
+    // ==================== NAVIGASI TAB ====================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('.tab-panel').forEach((panel) => {
+        panel.classList.add('hidden');
+      });
+      const targetPanel = document.getElementById(`tab-${tabName}`);
+      if (targetPanel) targetPanel.classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('border-amber-400', isActive);
+        btn.classList.toggle('text-amber-400', isActive);
+        btn.classList.toggle('border-transparent', !isActive);
+        btn.classList.toggle('text-slate-300', !isActive);
+      });
+
+      document.querySelectorAll('.mobile-nav-btn').forEach((btn) => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('text-amber-400', isActive);
+        btn.classList.toggle('font-bold', isActive);
+        btn.classList.toggle('text-slate-400', !isActive);
+        btn.classList.toggle('font-medium', !isActive);
+      });
+
+      updateMobileFloatingCartBar();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      if (tabName === 'kasir') {
+        renderKasirView();
+      } else if (tabName === 'produk') {
+        renderProductTable();
+      } else if (tabName === 'riwayat') {
+        renderDailyOmsetSection();
+        renderHistoryList();
+      } else if (tabName === 'pengaturan') {
+        fillSettingsForm();
+        updateReceiptPreviewArea();
+      }
+    }
+
+    // ==================== MANAJEMEN PRODUK ROKOK (CRUD) ====================
+    function resetProductForm() {
+      document.getElementById('prod-id').value = '';
+      document.getElementById('prod-name').value = '';
+      document.getElementById('prod-pack-per-tim').value = '10';
+      document.getElementById('prod-stok-pack').value = '0';
+      document.getElementById('prod-harga-pack').value = '';
+      document.getElementById('prod-harga-tim').value = '';
+      document.getElementById('helper-add-tim').value = '';
+      document.getElementById('product-form-title').textContent = 'Tambah Produk Rokok';
+      document.getElementById('btn-save-product').textContent = 'Simpan Data Rokok';
+      document.getElementById('btn-cancel-edit').classList.add('hidden');
+      updateTimCalcPreview();
+    }
+
+    function updateTimCalcPreview() {
+      const packPerTim = Math.max(1, Number(document.getElementById('prod-pack-per-tim').value) || 10);
+      const stokPack = Math.max(0, Number(document.getElementById('prod-stok-pack').value) || 0);
+      const timVal = (stokPack / packPerTim).toFixed(1);
+      document.getElementById('calc-tim-preview').textContent = `${timVal} Tim`;
+    }
+
+    function startEditProduct(productId) {
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod) return;
+
+      document.getElementById('prod-id').value = prod.id;
+      document.getElementById('prod-name').value = prod.name;
+      document.getElementById('prod-pack-per-tim').value = prod.packPerTim || 10;
+      document.getElementById('prod-stok-pack').value = prod.stokPack || 0;
+      document.getElementById('prod-harga-pack').value = prod.hargaPack || 0;
+      document.getElementById('prod-harga-tim').value = prod.hargaTim || 0;
+
+      document.getElementById('product-form-title').textContent = 'Edit Produk Rokok';
+      document.getElementById('btn-save-product').textContent = 'Perbarui Data Rokok';
+      document.getElementById('btn-cancel-edit').classList.remove('hidden');
+      updateTimCalcPreview();
+      switchTab('produk');
+      setTimeout(() => {
+        const card = document.getElementById('product-form-card');
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        document.getElementById('prod-name').focus();
+      }, 100);
+    }
+
+    function deleteProduct(productId) {
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod) return;
+      showConfirm(
+        'Hapus Data Rokok',
+        `Apakah Anda yakin ingin menghapus "${prod.name}" dari daftar produk?`,
+        () => {
+          state.products = state.products.filter((p) => p.id !== productId);
+          state.cart = state.cart.filter((item) => item.productId !== productId);
+          saveProducts();
+          renderProductTable();
+          renderKasirView();
+          showToast(`"${prod.name}" telah dihapus.`, 'info');
+        }
+      );
+    }
+
+    function renderProductTable() {
+      const tbody = document.getElementById('product-table-body');
+      const mobileCards = document.getElementById('product-mobile-cards');
+      const filter = (document.getElementById('product-filter-input').value || '').trim().toLowerCase();
+
+      const filtered = state.products.filter((p) => p.name.toLowerCase().includes(filter));
+      const totalPacks = state.products.reduce((acc, p) => acc + (Number(p.stokPack) || 0), 0);
+      document.getElementById('product-summary-text').textContent =
+        `Total ${state.products.length} jenis rokok • Akumulasi stok: ${totalPacks} Pack`;
+
+      if (filtered.length === 0) {
+        const emptyMsg = `Belum ada data rokok. Silakan isi di form di atas.`;
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-8 text-center text-slate-400 text-sm">${emptyMsg}</td>
+          </tr>
+        `;
+        if (mobileCards) {
+          mobileCards.innerHTML = `
+            <div class="py-8 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">
+              ${emptyMsg}
+            </div>
+          `;
+        }
+        return;
+      }
+
+      if (mobileCards) {
+        mobileCards.innerHTML = filtered
+          .map((p) => {
+            const isLow = (Number(p.stokPack) || 0) <= 5;
+            return `
+              <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-sm text-slate-900">${escapeHtml(p.name)}</div>
+                    <div class="text-[11px] text-slate-500">1 Tim = ${p.packPerTim || 10} Pack</div>
+                  </div>
+                  <span class="shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-semibold font-mono ${isLow ? 'bg-rose-100 text-rose-800' : 'bg-emerald-50 text-emerald-800'}">
+                    ${formatStokDetail(p)}
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                  <div class="bg-white p-2 rounded-lg border border-slate-200/80">
+                    <span class="block text-[10px] text-slate-500">Harga / Pack</span>
+                    <span class="font-mono font-bold text-slate-900">${formatRupiah(p.hargaPack)}</span>
+                  </div>
+                  <div class="bg-amber-50/70 p-2 rounded-lg border border-amber-200/70">
+                    <span class="block text-[10px] text-amber-800">Harga / Tim</span>
+                    <span class="font-mono font-bold text-amber-950">${formatRupiah(p.hargaTim)}</span>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    onclick="startEditProduct('${p.id}')"
+                    class="py-2 rounded-lg text-xs font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 active:scale-95 transition"
+                  >
+                    ✏️ Edit
+                  </button>
+                  <button
+                    type="button"
+                    onclick="deleteProduct('${p.id}')"
+                    class="py-2 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 active:scale-95 transition"
+                  >
+                    🗑️ Hapus
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      tbody.innerHTML = filtered
+        .map((p) => {
+          const isLow = (Number(p.stokPack) || 0) <= 5;
+          return `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="py-3 px-3">
+                <div class="font-bold text-slate-900">${escapeHtml(p.name)}</div>
+                <div class="text-[11px] text-slate-500">1 Tim = ${p.packPerTim || 10} Pack</div>
+              </td>
+              <td class="py-3 px-3">
+                <span class="inline-block px-2 py-0.5 rounded-lg text-xs font-semibold font-mono ${isLow ? 'bg-rose-100 text-rose-800' : 'bg-emerald-50 text-emerald-800'}">
+                  ${formatStokDetail(p)}
+                </span>
+              </td>
+              <td class="py-3 px-3 font-mono text-xs sm:text-sm font-semibold text-slate-800">
+                ${formatRupiah(p.hargaPack)}
+              </td>
+              <td class="py-3 px-3 font-mono text-xs sm:text-sm font-semibold text-amber-800">
+                ${formatRupiah(p.hargaTim)}
+              </td>
+              <td class="py-3 px-3 text-right whitespace-nowrap">
+                <button
+                  type="button"
+                  onclick="startEditProduct('${p.id}')"
+                  class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 text-amber-900 hover:bg-amber-200 mr-1"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onclick="deleteProduct('${p.id}')"
+                  class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100"
+                >
+                  Hapus
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    // ==================== KASIR & KERANJANG BELANJA ====================
+    function updateSelectedRokokInfo() {
+      const prodId = document.getElementById('select-rokok').value;
+      const unit = document.getElementById('select-satuan').value;
+      const infoEl = document.getElementById('selected-rokok-info');
+      const prod = state.products.find((p) => p.id === prodId);
+
+      if (!prod) {
+        infoEl.innerHTML = `<span class="text-slate-400">Belum ada produk rokok. Tambahkan dulu di tab Stok Rokok.</span>`;
+        return;
+      }
+
+      const harga = unit === 'tim' ? prod.hargaTim : prod.hargaPack;
+      const unitLabel = unit === 'tim' ? `Tim (${prod.packPerTim || 10} Pack)` : 'Pack';
+      infoEl.innerHTML = `
+        <span>Stok: <strong class="font-mono text-slate-900">${formatStokDetail(prod)}</strong></span>
+        <span>Harga per ${unitLabel}: <strong class="font-mono text-emerald-700">${formatRupiah(harga)}</strong></span>
+      `;
+    }
+
+    function renderKasirView() {
+      const selectEl = document.getElementById('select-rokok');
+      const gridEl = document.getElementById('kasir-product-grid');
+      const searchVal = (document.getElementById('kasir-search').value || '').trim().toLowerCase();
+
+      const prevSelected = selectEl.value;
+      if (state.products.length === 0) {
+        selectEl.innerHTML = `<option value="">-- Belum ada data rokok --</option>`;
+      } else {
+        selectEl.innerHTML = state.products
+          .map(
+            (p) =>
+              `<option value="${p.id}">${escapeHtml(p.name)} (Stok: ${p.stokPack} Pack)</option>`
+          )
+          .join('');
+        if (prevSelected && state.products.some((p) => p.id === prevSelected)) {
+          selectEl.value = prevSelected;
+        }
+      }
+      updateSelectedRokokInfo();
+
+      const filtered = state.products.filter((p) => p.name.toLowerCase().includes(searchVal));
+      if (filtered.length === 0) {
+        gridEl.innerHTML = `
+          <div class="col-span-full text-center py-8 text-slate-400 text-xs sm:text-sm border border-dashed border-slate-200 rounded-xl">
+            Tidak ada rokok yang cocok. Tambahkan produk di tab <strong>Stok Rokok</strong>.
+          </div>
+        `;
+      } else {
+        gridEl.innerHTML = filtered
+          .map((p) => {
+            const outOfStock = (Number(p.stokPack) || 0) <= 0;
+            return `
+              <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/60 hover:bg-white transition flex flex-col justify-between">
+                <div>
+                  <div class="flex items-start justify-between gap-2">
+                    <h3 class="font-bold text-sm text-slate-900 leading-snug">${escapeHtml(p.name)}</h3>
+                    <span class="shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-mono font-semibold ${outOfStock ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">
+                      ${formatStokDetail(p)}
+                    </span>
+                  </div>
+                  <div class="mt-2 grid grid-cols-2 gap-1.5 text-xs">
+                    <div class="bg-white px-2 py-1.5 rounded-lg border border-slate-200/80">
+                      <span class="block text-[10px] text-slate-500">Pack</span>
+                      <span class="font-mono font-bold text-slate-900">${formatRupiah(p.hargaPack)}</span>
+                    </div>
+                    <div class="bg-amber-50/70 px-2 py-1.5 rounded-lg border border-amber-200/70">
+                      <span class="block text-[10px] text-amber-800">Tim (${p.packPerTim || 10} Pk)</span>
+                      <span class="font-mono font-bold text-amber-950">${formatRupiah(p.hargaTim)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mt-3 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    ${outOfStock ? 'disabled' : ''}
+                    onclick="quickAddCartItem('${p.id}', 'pack', 1)"
+                    class="py-2.5 sm:py-2 px-2 rounded-xl text-xs font-bold ${outOfStock ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-slate-900 hover:bg-slate-800 active:scale-95 text-white cursor-pointer'} transition"
+                  >
+                    + 1 Pack
+                  </button>
+                  <button
+                    type="button"
+                    ${outOfStock ? 'disabled' : ''}
+                    onclick="quickAddCartItem('${p.id}', 'tim', 1)"
+                    class="py-2.5 sm:py-2 px-2 rounded-xl text-xs font-bold ${outOfStock ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 cursor-pointer'} transition"
+                  >
+                    + 1 Tim
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      renderCart();
+    }
+
+    function getProductCartReservedPacks(productId) {
+      return state.cart
+        .filter((item) => item.productId === productId)
+        .reduce((sum, item) => sum + item.qty * item.packMultiplier, 0);
+    }
+
+    function quickAddCartItem(productId, unit, qty) {
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod) {
+        showToast('Produk rokok tidak ditemukan.', 'error');
+        return;
+      }
+
+      const quantity = Math.max(1, Math.floor(Number(qty) || 1));
+      const packPerTim = Math.max(1, Number(prod.packPerTim) || 10);
+      const packMultiplier = unit === 'tim' ? packPerTim : 1;
+      const neededPacks = quantity * packMultiplier;
+      const alreadyReserved = getProductCartReservedPacks(productId);
+      const availablePacks = Number(prod.stokPack) || 0;
+
+      if (alreadyReserved + neededPacks > availablePacks) {
+        showToast(
+          `Stok "${prod.name}" tidak cukup! Sisa stok: ${availablePacks} Pack.`,
+          'warning'
+        );
+        return;
+      }
+
+      const unitPrice = unit === 'tim' ? Number(prod.hargaTim) || 0 : Number(prod.hargaPack) || 0;
+      const existingIndex = state.cart.findIndex(
+        (item) => item.productId === productId && item.unit === unit
+      );
+
+      if (existingIndex >= 0) {
+        state.cart[existingIndex].qty += quantity;
+        state.cart[existingIndex].subtotal =
+          state.cart[existingIndex].qty * state.cart[existingIndex].unitPrice;
+      } else {
+        state.cart.push({
+          productId: prod.id,
+          name: prod.name,
+          unit,
+          packMultiplier,
+          qty: quantity,
+          unitPrice,
+          subtotal: quantity * unitPrice,
+        });
+      }
+
+      renderCart();
+      showToast(
+        `Ditambahkan: ${quantity} ${unit === 'tim' ? 'Tim' : 'Pack'} ${prod.name}`,
+        'success'
+      );
+    }
+
+    function updateCartQty(index, delta) {
+      const item = state.cart[index];
+      if (!item) return;
+
+      const newQty = item.qty + delta;
+      if (newQty <= 0) {
+        state.cart.splice(index, 1);
+        renderCart();
+        return;
+      }
+
+      const prod = state.products.find((p) => p.id === item.productId);
+      if (prod && delta > 0) {
+        const currentReserved = getProductCartReservedPacks(item.productId);
+        const additionalPacks = delta * item.packMultiplier;
+        if (currentReserved + additionalPacks > (Number(prod.stokPack) || 0)) {
+          showToast(`Stok "${prod.name}" maksimal ${prod.stokPack} Pack.`, 'warning');
+          return;
+        }
+      }
+
+      item.qty = newQty;
+      item.subtotal = item.qty * item.unitPrice;
+      renderCart();
+    }
+
+    function removeCartItem(index) {
+      state.cart.splice(index, 1);
+      renderCart();
+    }
+
+    function getCartTotal() {
+      return state.cart.reduce((sum, item) => sum + (Number(item.subtotal) || 0), 0);
+    }
+
+    function updateMobileFloatingCartBar() {
+      const bar = document.getElementById('mobile-floating-cart-bar');
+      const navDot = document.getElementById('nav-cart-dot');
+      if (!bar) return;
+
+      const totalQty = state.cart.reduce((s, i) => s + i.qty, 0);
+      const total = getCartTotal();
+
+      if (navDot) {
+        navDot.classList.toggle('hidden', totalQty === 0);
+      }
+
+      if (state.activeTab === 'kasir' && totalQty > 0) {
+        document.getElementById('mobile-float-badge').textContent = `${totalQty} item`;
+        document.getElementById('mobile-float-total').textContent = formatRupiah(total);
+        bar.classList.remove('hidden');
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    function renderCart() {
+      const container = document.getElementById('cart-items-container');
+      const countEl = document.getElementById('cart-item-count');
+      const totalEl = document.getElementById('cart-total-display');
+
+      const total = getCartTotal();
+      const totalQty = state.cart.reduce((s, i) => s + i.qty, 0);
+      countEl.textContent = `${state.cart.length} jenis (${totalQty} item)`;
+      totalEl.textContent = formatRupiah(total);
+      updateMobileFloatingCartBar();
+
+      if (state.cart.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 text-slate-400 text-sm border border-dashed border-slate-200 rounded-xl">
+            Keranjang masih kosong. Tambahkan rokok dari sebelah kiri.
+          </div>
+        `;
+      } else {
+        container.innerHTML = state.cart
+          .map((item, idx) => {
+            const unitLabel = item.unit === 'tim' ? 'Tim' : 'Pack';
+            return `
+              <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                <div class="min-w-0 flex-1">
+                  <div class="font-bold text-xs sm:text-sm text-slate-900 truncate">${escapeHtml(item.name)}</div>
+                  <div class="text-[11px] text-slate-500 font-mono">
+                    ${item.qty} ${unitLabel} × ${formatRupiah(item.unitPrice)}
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onclick="updateCartQty(${idx}, -1)"
+                    class="w-8 h-8 sm:w-7 sm:h-7 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 active:scale-95 font-bold text-sm sm:text-xs flex items-center justify-center"
+                  >-</button>
+                  <span class="w-6 text-center font-mono font-bold text-xs">${item.qty}</span>
+                  <button
+                    type="button"
+                    onclick="updateCartQty(${idx}, 1)"
+                    class="w-8 h-8 sm:w-7 sm:h-7 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 active:scale-95 font-bold text-sm sm:text-xs flex items-center justify-center"
+                  >+</button>
+                </div>
+
+                <div class="text-right shrink-0 ml-1">
+                  <div class="font-mono font-bold text-xs sm:text-sm text-slate-900">${formatRupiah(item.subtotal)}</div>
+                  <button
+                    type="button"
+                    onclick="removeCartItem(${idx})"
+                    class="text-[11px] text-rose-600 hover:underline py-0.5"
+                  >Hapus</button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      calculateChange();
+    }
+
+    function calculateChange() {
+      const total = getCartTotal();
+      const bayar = Number(document.getElementById('input-bayar').value) || 0;
+      const kembalianEl = document.getElementById('cart-kembalian-display');
+      const diff = bayar - total;
+
+      if (bayar === 0 && total > 0) {
+        kembalianEl.textContent = 'Rp 0';
+        kembalianEl.className = 'text-lg font-extrabold font-mono text-slate-500';
+      } else if (diff < 0) {
+        kembalianEl.textContent = `Kurang ${formatRupiah(Math.abs(diff))}`;
+        kembalianEl.className = 'text-base font-extrabold font-mono text-rose-600';
+      } else {
+        kembalianEl.textContent = formatRupiah(diff);
+        kembalianEl.className = 'text-lg font-extrabold font-mono text-emerald-700';
+      }
+    }
+
+    async function processCheckout() {
+      if (state.cart.length === 0) {
+        showToast('Keranjang masih kosong. Pilih rokok terlebih dahulu.', 'warning');
+        return;
+      }
+
+      const total = getCartTotal();
+      const bayarInput = document.getElementById('input-bayar').value;
+      const bayar = bayarInput === '' ? total : Number(bayarInput) || 0;
+
+      if (bayar < total) {
+        showToast(`Uang bayar kurang ${formatRupiah(total - bayar)}!`, 'error');
+        document.getElementById('input-bayar').focus();
+        return;
+      }
+
+      for (const item of state.cart) {
+        const prod = state.products.find((p) => p.id === item.productId);
+        if (!prod) {
+          showToast(`Produk "${item.name}" sudah tidak tersedia.`, 'error');
+          return;
+        }
+        const totalPacksNeeded = getProductCartReservedPacks(item.productId);
+        if (totalPacksNeeded > (Number(prod.stokPack) || 0)) {
+          showToast(`Stok "${prod.name}" tidak mencukupi.`, 'error');
+          return;
+        }
+      }
+
+      for (const item of state.cart) {
+        const prod = state.products.find((p) => p.id === item.productId);
+        if (prod) {
+          prod.stokPack = Math.max(0, (Number(prod.stokPack) || 0) - item.qty * item.packMultiplier);
+        }
+      }
+      saveProducts();
+
+      const now = new Date();
+      const invoiceNo =
+        'INV-' +
+        now.getFullYear().toString().slice(-2) +
+        String(now.getMonth() + 1).padStart(2, '0') +
+        String(now.getDate()).padStart(2, '0') +
+        '-' +
+        String(now.getHours()).padStart(2, '0') +
+        String(now.getMinutes()).padStart(2, '0') +
+        String(now.getSeconds()).padStart(2, '0');
+
+      const transaction = {
+        id: 'trx-' + Date.now(),
+        invoiceNo,
+        timestamp: now.toISOString(),
+        dateFormatted: now.toLocaleString('id-ID', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        items: state.cart.map((c) => ({ ...c })),
+        total,
+        bayar,
+        kembalian: bayar - total,
+      };
+
+      state.history.unshift(transaction);
+      saveHistory();
+      state.activeReceipt = transaction;
+
+      state.cart = [];
+      document.getElementById('input-bayar').value = '';
+      renderKasirView();
+      renderTodayOmsetSummary();
+      renderDailyOmsetSection();
+      updateReceiptPreviewArea();
+
+      showToast(`Transaksi ${invoiceNo} berhasil disimpan!`, 'success');
+      openReceiptModal(transaction);
+
+      const autoPrint = document.getElementById('auto-print-bt').checked;
+      if (autoPrint && state.bluetooth.connected) {
+        await printReceiptBluetooth(transaction);
+      }
+    }
+
+    // ==================== OMSET HARIAN & REKAP PENJUALAN PER HARI ====================
+    function getLocalDateKey(dateInput) {
+      const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+      if (Number.isNaN(d.getTime())) return '';
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function formatDateKeyLabel(dateKey) {
+      if (!dateKey) return '-';
+      const parts = dateKey.split('-').map(Number);
+      if (parts.length !== 3) return dateKey;
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      return d.toLocaleDateString('id-ID', {
+        weekday: 'long',
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      });
+    }
+
+    function summarizeTransactions(transactions) {
+      let totalOmset = 0;
+      let totalPackSold = 0;
+      let totalTimSold = 0;
+      let totalEquivalentPacks = 0;
+
+      for (const trx of transactions) {
+        totalOmset += Number(trx.total) || 0;
+        for (const item of trx.items || []) {
+          const qty = Number(item.qty) || 0;
+          const mult = Number(item.packMultiplier) || (item.unit === 'tim' ? 10 : 1);
+          if (item.unit === 'tim') {
+            totalTimSold += qty;
+          } else {
+            totalPackSold += qty;
+          }
+          totalEquivalentPacks += qty * mult;
+        }
+      }
+
+      const unitParts = [];
+      if (totalPackSold > 0) unitParts.push(`${totalPackSold} Pack`);
+      if (totalTimSold > 0) unitParts.push(`${totalTimSold} Tim`);
+      const unitLabel = unitParts.length > 0 ? unitParts.join(' + ') : '0 Pack';
+
+      return {
+        trxCount: transactions.length,
+        totalOmset,
+        totalPackSold,
+        totalTimSold,
+        totalEquivalentPacks,
+        unitLabel,
+      };
+    }
+
+    function getDailyRecapsMap() {
+      const grouped = new Map();
+      for (const trx of state.history) {
+        const key = getLocalDateKey(trx.timestamp);
+        if (!key) continue;
+        if (!grouped.has(key)) {
+          grouped.set(key, []);
+        }
+        grouped.get(key).push(trx);
+      }
+
+      const sortedKeys = Array.from(grouped.keys()).sort((a, b) => b.localeCompare(a));
+      return sortedKeys.map((dateKey) => {
+        const trxList = grouped.get(dateKey);
+        return {
+          dateKey,
+          transactions: trxList,
+          summary: summarizeTransactions(trxList),
+        };
+      });
+    }
+
+    function renderTodayOmsetSummary() {
+      const todayKey = getLocalDateKey(new Date());
+      const todayTrx = state.history.filter((t) => getLocalDateKey(t.timestamp) === todayKey);
+      const sum = summarizeTransactions(todayTrx);
+
+      const dateLabelEl = document.getElementById('today-omset-date-label');
+      if (dateLabelEl) {
+        dateLabelEl.textContent = formatDateKeyLabel(todayKey);
+      }
+      document.getElementById('today-omset-total').textContent = formatRupiah(sum.totalOmset);
+      document.getElementById('today-trx-count').textContent = `${sum.trxCount} Transaksi`;
+      document.getElementById('today-sold-summary').textContent =
+        `${sum.totalEquivalentPacks} Pack (Setara)`;
+      document.getElementById('today-sold-detail').textContent =
+        `${sum.totalPackSold} Pack • ${sum.totalTimSold} Tim`;
+    }
+
+    function buildDailyRecapPlainText(dateKey) {
+      const cols = Number(state.settings.paperCols) || 32;
+      const line = '-'.repeat(cols);
+      const doubleLine = '='.repeat(cols);
+      const trxList = state.history.filter((t) => getLocalDateKey(t.timestamp) === dateKey);
+      const sum = summarizeTransactions(trxList);
+
+      const productBreakdown = new Map();
+      for (const trx of trxList) {
+        for (const item of trx.items || []) {
+          const mapKey = `${item.name}__${item.unit}`;
+          const prev = productBreakdown.get(mapKey) || {
+            name: item.name,
+            unit: item.unit,
+            qty: 0,
+            subtotal: 0,
+          };
+          prev.qty += Number(item.qty) || 0;
+          prev.subtotal += Number(item.subtotal) || 0;
+          productBreakdown.set(mapKey, prev);
+        }
+      }
+
+      const out = [];
+      out.push(centerText(state.settings.storeName.toUpperCase(), cols));
+      if (state.settings.address) out.push(centerText(state.settings.address, cols));
+      out.push(doubleLine);
+      out.push(centerText('REKAP OMSET HARIAN', cols));
+      out.push(centerText(formatDateKeyLabel(dateKey), cols));
+      out.push(line);
+      out.push(padBetween('Jumlah Trx', `${sum.trxCount} Trx`, cols));
+      out.push(padBetween('Terjual Pack', `${sum.totalPackSold} Pack`, cols));
+      out.push(padBetween('Terjual Tim', `${sum.totalTimSold} Tim`, cols));
+      out.push(padBetween('Total Setara', `${sum.totalEquivalentPacks} Pack`, cols));
+      out.push(line);
+
+      if (productBreakdown.size > 0) {
+        out.push('RINCIAN PENJUALAN ROKOK:');
+        for (const entry of productBreakdown.values()) {
+          const unitStr = entry.unit === 'tim' ? 'Tim' : 'Pack';
+          out.push(entry.name);
+          out.push(
+            padBetween(
+              `  ${entry.qty} ${unitStr}`,
+              formatNumberPlain(entry.subtotal),
+              cols
+            )
+          );
+        }
+        out.push(line);
+      }
+
+      out.push(padBetween('TOTAL OMSET', formatRupiah(sum.totalOmset), cols));
+      out.push(doubleLine);
+      out.push(
+        centerText(
+          'Dicetak: ' +
+            new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+          cols
+        )
+      );
+      out.push('');
+      return out.join('\n');
+    }
+
+    async function printDailyRecapBluetooth(dateKey) {
+      const targetKey = dateKey || getLocalDateKey(new Date());
+      if (!state.bluetooth.connected || !state.bluetooth.characteristic) {
+        showToast('Printer Bluetooth belum terhubung. Klik "Hubungkan Smarcom BT".', 'warning');
+        return;
+      }
+
+      try {
+        const text = buildDailyRecapPlainText(targetKey);
+        const bytes = encodeEscPos(text);
+        await sendBytesInChunks(state.bluetooth.characteristic, bytes);
+        showToast(`Rekap omset ${targetKey} berhasil dicetak ke Smarcom!`, 'success');
+      } catch (err) {
+        console.error('Gagal cetak rekap harian BT:', err);
+        showToast(`Gagal mencetak rekap harian: ${err.message}`, 'error');
+      }
+    }
+
+    function printDailyRecapBrowser(dateKey) {
+      const targetKey = dateKey || getLocalDateKey(new Date());
+      const printEl = document.getElementById('print-receipt-area');
+      printEl.textContent = buildDailyRecapPlainText(targetKey);
+      window.print();
+      setTimeout(() => {
+        updateReceiptPreviewArea();
+      }, 500);
+    }
+
+    function renderDailyOmsetSection() {
+      const tbody = document.getElementById('daily-omset-table-body');
+      const mobileCards = document.getElementById('daily-omset-mobile-cards');
+      const dateInput = document.getElementById('filter-omset-date');
+      const selectedDate = dateInput ? dateInput.value : '';
+
+      const allRecaps = getDailyRecapsMap();
+      const filteredRecaps = selectedDate
+        ? allRecaps.filter((r) => r.dateKey === selectedDate)
+        : allRecaps;
+
+      let scopeTrx = [];
+      if (selectedDate) {
+        scopeTrx = state.history.filter((t) => getLocalDateKey(t.timestamp) === selectedDate);
+        document.getElementById('recap-scope-label').textContent = formatDateKeyLabel(selectedDate);
+      } else {
+        scopeTrx = state.history;
+        document.getElementById('recap-scope-label').textContent = `Semua Hari (${allRecaps.length} hari aktif)`;
+      }
+
+      const scopeSum = summarizeTransactions(scopeTrx);
+      document.getElementById('recap-scope-trx').textContent = `${scopeSum.trxCount} trx`;
+      document.getElementById('recap-scope-units').textContent = scopeSum.unitLabel;
+      document.getElementById('recap-scope-omset').textContent = formatRupiah(scopeSum.totalOmset);
+
+      if (filteredRecaps.length === 0) {
+        const emptyText = selectedDate
+          ? `Belum ada transaksi pada tanggal ${formatDateKeyLabel(selectedDate)}.`
+          : 'Belum ada data omset harian. Lakukan transaksi di tab Kasir.';
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-8 text-center text-slate-400 text-xs sm:text-sm">${emptyText}</td>
+          </tr>
+        `;
+        if (mobileCards) {
+          mobileCards.innerHTML = `
+            <div class="py-8 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">
+              ${emptyText}
+            </div>
+          `;
+        }
+        return;
+      }
+
+      const todayKey = getLocalDateKey(new Date());
+
+      if (mobileCards) {
+        mobileCards.innerHTML = filteredRecaps
+          .map((recap) => {
+            const isToday = recap.dateKey === todayKey;
+            return `
+              <div class="border ${isToday ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200 bg-slate-50/70'} rounded-xl p-3 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-xs text-slate-900">${formatDateKeyLabel(recap.dateKey)}</div>
+                    <div class="text-[11px] font-mono text-slate-500">${recap.dateKey} ${isToday ? '• Hari Ini' : ''}</div>
+                  </div>
+                  <div class="text-right">
+                    <span class="block text-[10px] text-slate-500">Omset Harian</span>
+                    <span class="font-mono font-extrabold text-sm text-emerald-700">${formatRupiah(recap.summary.totalOmset)}</span>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between text-[11px] text-slate-600 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200/80 font-mono">
+                  <span>${recap.summary.trxCount} Transaksi</span>
+                  <span>${recap.summary.unitLabel} (${recap.summary.totalEquivalentPacks} Pk)</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onclick="printDailyRecapBluetooth('${recap.dateKey}')"
+                    class="py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 active:scale-95 text-white transition"
+                  >
+                    📶 Cetak BT Smarcom
+                  </button>
+                  <button
+                    type="button"
+                    onclick="printDailyRecapBrowser('${recap.dateKey}')"
+                    class="py-2 rounded-lg text-xs font-bold bg-slate-200 hover:bg-slate-300 active:scale-95 text-slate-800 transition"
+                  >
+                    🖨️ Print Browser
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      tbody.innerHTML = filteredRecaps
+        .map((recap) => {
+          const isToday = recap.dateKey === todayKey;
+          return `
+            <tr class="hover:bg-slate-50/80 transition ${isToday ? 'bg-emerald-50/30' : ''}">
+              <td class="py-3 px-3">
+                <div class="font-semibold text-slate-900">${formatDateKeyLabel(recap.dateKey)}</div>
+                <div class="text-[11px] font-mono text-slate-500">
+                  ${recap.dateKey} ${isToday ? '• Hari Ini' : ''}
+                </div>
+              </td>
+              <td class="py-3 px-3 font-mono font-semibold text-slate-800">
+                ${recap.summary.trxCount} Transaksi
+              </td>
+              <td class="py-3 px-3">
+                <div class="font-mono font-semibold text-slate-800">${recap.summary.unitLabel}</div>
+                <div class="text-[11px] font-mono text-slate-500">(${recap.summary.totalEquivalentPacks} Pack)</div>
+              </td>
+              <td class="py-3 px-3 font-mono font-extrabold text-emerald-700">
+                ${formatRupiah(recap.summary.totalOmset)}
+              </td>
+              <td class="py-3 px-3 text-right whitespace-nowrap">
+                <button
+                  type="button"
+                  onclick="printDailyRecapBluetooth('${recap.dateKey}')"
+                  class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white mr-1 cursor-pointer"
+                >
+                  BT Smarcom
+                </button>
+                <button
+                  type="button"
+                  onclick="printDailyRecapBrowser('${recap.dateKey}')"
+                  class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
+                >
+                  Print
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    // ==================== FORMAT STRUK THERMAL (58MM / 80MM) ====================
+    function centerText(text, width) {
+      const clean = String(text || '').trim();
+      if (clean.length >= width) return clean;
+      const pad = Math.floor((width - clean.length) / 2);
+      return ' '.repeat(pad) + clean;
+    }
+
+    function padBetween(left, right, width) {
+      const l = String(left || '');
+      const r = String(right || '');
+      const space = width - l.length - r.length;
+      if (space <= 1) return `${l} ${r}`;
+      return l + ' '.repeat(space) + r;
+    }
+
+    function buildReceiptPlainText(trx) {
+      const cols = Number(state.settings.paperCols) || 32;
+      const line = '-'.repeat(cols);
+      const doubleLine = '='.repeat(cols);
+
+      const receipt = trx || {
+        invoiceNo: 'INV-TEST-001',
+        dateFormatted: new Date().toLocaleString('id-ID'),
+        items: [
+          { name: 'Contoh Rokok Mild', qty: 2, unit: 'pack', unitPrice: 32000, subtotal: 64000 },
+          { name: 'Contoh Surya 12', qty: 1, unit: 'tim', unitPrice: 240000, subtotal: 240000 },
+        ],
+        total: 304000,
+        bayar: 310000,
+        kembalian: 6000,
+      };
+
+      const out = [];
+      out.push(centerText(state.settings.storeName.toUpperCase(), cols));
+      if (state.settings.address) out.push(centerText(state.settings.address, cols));
+      if (state.settings.phone) out.push(centerText('HP: ' + state.settings.phone, cols));
+      out.push(doubleLine);
+      out.push(`No : ${receipt.invoiceNo}`);
+      out.push(`Tgl: ${receipt.dateFormatted}`);
+      out.push(line);
+
+      for (const item of receipt.items) {
+        const unitLabel = item.unit === 'tim' ? 'Tim' : 'Pack';
+        out.push(item.name);
+        const qtyLine = `  ${item.qty} ${unitLabel} x ${formatNumberPlain(item.unitPrice)}`;
+        const subStr = formatNumberPlain(item.subtotal);
+        out.push(padBetween(qtyLine, subStr, cols));
+      }
+
+      out.push(line);
+      out.push(padBetween('TOTAL', formatRupiah(receipt.total), cols));
+      out.push(padBetween('BAYAR', formatRupiah(receipt.bayar), cols));
+      out.push(padBetween('KEMBALI', formatRupiah(receipt.kembalian), cols));
+      out.push(doubleLine);
+      if (state.settings.footer) {
+        out.push(centerText(state.settings.footer, cols));
+      }
+      out.push('');
+      return out.join('\n');
+    }
+
+    function updateReceiptPreviewArea() {
+      const latest = state.activeReceipt || state.history[0] || null;
+      const text = buildReceiptPlainText(latest);
+      const printEl = document.getElementById('print-receipt-area');
+      if (printEl) printEl.textContent = text;
+    }
+
+    // ==================== WEB BLUETOOTH & ESC/POS SMARCOM ====================
+    function updateBluetoothUI() {
+      const dot = document.getElementById('bt-dot');
+      const statusText = document.getElementById('bt-status-text');
+      const btnLabel = document.getElementById('btn-connect-bt-label');
+      const btnConnect = document.getElementById('btn-connect-bt');
+
+      if (state.bluetooth.connected && state.bluetooth.device) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        statusText.textContent = `BT: ${state.bluetooth.device.name || 'Smarcom Terhubung'}`;
+        btnLabel.textContent = 'Putuskan BT';
+        btnConnect.className =
+          'flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-3.5 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white transition shadow-sm';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+        statusText.textContent = 'BT: Belum Terhubung';
+        btnLabel.textContent = 'Hubungkan Smarcom BT';
+        btnConnect.className =
+          'flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-3.5 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white transition shadow-sm';
+      }
+    }
+
+    async function connectBluetoothPrinter() {
+      if (state.bluetooth.connected && state.bluetooth.device) {
+        try {
+          if (state.bluetooth.device.gatt && state.bluetooth.device.gatt.connected) {
+            state.bluetooth.device.gatt.disconnect();
+          }
+        } catch (e) {
+          console.warn(e);
+        }
+        state.bluetooth.connected = false;
+        state.bluetooth.characteristic = null;
+        updateBluetoothUI();
+        showToast('Koneksi printer Bluetooth diputuskan.', 'info');
+        return;
+      }
+
+      if (!navigator.bluetooth) {
+        showToast(
+          'Browser ini tidak mendukung Web Bluetooth. Gunakan Google Chrome di Android/Desktop atau gunakan Cetak Browser.',
+          'error'
+        );
+        return;
+      }
+
+      try {
+        showToast('Memindai printer Bluetooth Smarcom...', 'info');
+
+        const commonServices = [
+          state.btUuid.serviceUuid,
+          '000018f0-0000-1000-8000-00805f9b34fb',
+          '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+          '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+          '0000ff00-0000-1000-8000-00805f9b34fb',
+          '0000ffe0-0000-1000-8000-00805f9b34fb',
+        ].filter(Boolean);
+
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [...new Set(commonServices)],
+        });
+
+        device.addEventListener('gattserverdisconnected', () => {
+          state.bluetooth.connected = false;
+          state.bluetooth.characteristic = null;
+          updateBluetoothUI();
+          showToast('Printer Bluetooth Smarcom terputus.', 'warning');
+        });
+
+        const server = await device.gatt.connect();
+        let writableChar = null;
+
+        try {
+          const primaryService = await server.getPrimaryService(state.btUuid.serviceUuid);
+          writableChar = await primaryService.getCharacteristic(state.btUuid.characteristicUuid);
+        } catch (_) {
+          const services = await server.getPrimaryServices();
+          for (const svc of services) {
+            const chars = await svc.getCharacteristics();
+            for (const ch of chars) {
+              if (ch.properties.write || ch.properties.writeWithoutResponse) {
+                writableChar = ch;
+                break;
+              }
+            }
+            if (writableChar) break;
+          }
+        }
+
+        if (!writableChar) {
+          throw new Error('Characteristic tulis (Write) tidak ditemukan pada perangkat Bluetooth.');
+        }
+
+        state.bluetooth.device = device;
+        state.bluetooth.characteristic = writableChar;
+        state.bluetooth.connected = true;
+        updateBluetoothUI();
+        showToast(`Berhasil terhubung ke ${device.name || 'Printer Smarcom'}!`, 'success');
+      } catch (err) {
+        console.error('Bluetooth error:', err);
+        if (err && err.name === 'NotFoundError') {
+          showToast('Pemilihan perangkat Bluetooth dibatalkan.', 'info');
+        } else {
+          showToast(`Gagal terhubung ke printer BT: ${err.message || err}`, 'error');
+        }
+      }
+    }
+
+    function encodeEscPos(text) {
+      const encoder = new TextEncoder();
+      const initCmd = new Uint8Array([0x1b, 0x40]);
+      const alignLeft = new Uint8Array([0x1b, 0x61, 0x00]);
+      const bodyBytes = encoder.encode(text + '\n\n\n');
+      const cutPaper = new Uint8Array([0x1d, 0x56, 0x42, 0x00]);
+
+      const totalLen = initCmd.length + alignLeft.length + bodyBytes.length + cutPaper.length;
+      const result = new Uint8Array(totalLen);
+      let offset = 0;
+      result.set(initCmd, offset);
+      offset += initCmd.length;
+      result.set(alignLeft, offset);
+      offset += alignLeft.length;
+      result.set(bodyBytes, offset);
+      offset += bodyBytes.length;
+      result.set(cutPaper, offset);
+      return result;
+    }
+
+    async function sendBytesInChunks(characteristic, dataBytes) {
+      const CHUNK_SIZE = 100;
+      for (let i = 0; i < dataBytes.length; i += CHUNK_SIZE) {
+        const chunk = dataBytes.slice(i, i + CHUNK_SIZE);
+        if (characteristic.properties.writeWithoutResponse) {
+          await characteristic.writeValueWithoutResponse(chunk);
+        } else {
+          await characteristic.writeValue(chunk);
+        }
+        await new Promise((r) => setTimeout(r, 25));
+      }
+    }
+
+    async function printReceiptBluetooth(trx) {
+      if (!state.bluetooth.connected || !state.bluetooth.characteristic) {
+        showToast('Printer Bluetooth belum terhubung. Klik "Hubungkan Smarcom BT".', 'warning');
+        return;
+      }
+
+      try {
+        const plainText = buildReceiptPlainText(trx);
+        const bytes = encodeEscPos(plainText);
+        await sendBytesInChunks(state.bluetooth.characteristic, bytes);
+        showToast('Struk berhasil dikirim ke printer Smarcom!', 'success');
+      } catch (err) {
+        console.error('Gagal cetak BT:', err);
+        showToast(`Gagal mencetak ke Bluetooth: ${err.message}`, 'error');
+      }
+    }
+
+    function printReceiptBrowser(trx) {
+      const printEl = document.getElementById('print-receipt-area');
+      printEl.textContent = buildReceiptPlainText(trx);
+      window.print();
+    }
+
+    function copyReceiptToClipboard(trx) {
+      const text = buildReceiptPlainText(trx);
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Teks struk disalin! Siap ditempel ke RawBT / WhatsApp.', 'success');
+      } catch (err) {
+        showToast('Gagal menyalin teks struk.', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // ==================== MODAL STRUK & RIWAYAT ====================
+    function openReceiptModal(trx) {
+      state.activeReceipt = trx;
+      document.getElementById('modal-receipt-preview').textContent = buildReceiptPlainText(trx);
+      document.getElementById('receipt-modal').classList.remove('hidden');
+      updateReceiptPreviewArea();
+    }
+
+    function closeReceiptModal() {
+      document.getElementById('receipt-modal').classList.add('hidden');
+    }
+
+    function renderHistoryList() {
+      const listEl = document.getElementById('history-list');
+      const summaryEl = document.getElementById('history-summary');
+      const totalOmzet = state.history.reduce((s, t) => s + (Number(t.total) || 0), 0);
+
+      summaryEl.textContent = `${state.history.length} transaksi tersimpan • Total Omset: ${formatRupiah(totalOmzet)}`;
+
+      if (state.history.length === 0) {
+        listEl.innerHTML = `
+          <div class="col-span-full text-center py-10 text-slate-400 text-sm border border-dashed border-slate-200 rounded-xl">
+            Belum ada riwayat transaksi penjualan.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = state.history
+        .map((trx) => {
+          const itemLines = trx.items
+            .map(
+              (it) =>
+                `<div class="flex justify-between text-xs text-slate-600">
+                  <span class="truncate pr-2">${escapeHtml(it.name)} (${it.qty} ${it.unit === 'tim' ? 'Tim' : 'Pack'})</span>
+                  <span class="font-mono shrink-0">${formatRupiah(it.subtotal)}</span>
+                </div>`
+            )
+            .join('');
+
+          return `
+            <div class="border border-slate-200 rounded-2xl p-3.5 bg-slate-50/60 flex flex-col justify-between gap-3">
+              <div>
+                <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2">
+                  <span class="font-mono font-bold text-xs text-slate-900">${escapeHtml(trx.invoiceNo)}</span>
+                  <span class="text-[11px] text-slate-500">${escapeHtml(trx.dateFormatted)}</span>
+                </div>
+                <div class="space-y-1 max-h-28 overflow-y-auto pr-1">${itemLines}</div>
+              </div>
+
+              <div class="pt-2 border-t border-slate-200 space-y-2">
+                <div class="flex items-center justify-between text-xs sm:text-sm font-bold">
+                  <span>Total</span>
+                  <span class="font-mono text-emerald-700">${formatRupiah(trx.total)}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onclick="reprintHistoryBt('${trx.id}')"
+                    class="py-1.5 px-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition"
+                  >
+                    📶 Cetak BT
+                  </button>
+                  <button
+                    type="button"
+                    onclick="viewHistoryModal('${trx.id}')"
+                    class="py-1.5 px-2 rounded-lg text-xs font-semibold bg-slate-200 hover:bg-slate-300 text-slate-800 transition"
+                  >
+                    Lihat Struk
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function reprintHistoryBt(trxId) {
+      const trx = state.history.find((t) => t.id === trxId);
+      if (trx) printReceiptBluetooth(trx);
+    }
+
+    function viewHistoryModal(trxId) {
+      const trx = state.history.find((t) => t.id === trxId);
+      if (trx) openReceiptModal(trx);
+    }
+
+    // ==================== PENGATURAN TOKO ====================
+    function fillSettingsForm() {
+      document.getElementById('cfg-store-name').value = state.settings.storeName || '';
+      document.getElementById('cfg-store-address').value = state.settings.address || '';
+      document.getElementById('cfg-store-phone').value = state.settings.phone || '';
+      document.getElementById('cfg-store-footer').value = state.settings.footer || '';
+      document.getElementById('cfg-paper-width').value = String(state.settings.paperCols || 32);
+      document.getElementById('cfg-bt-service').value = state.btUuid.serviceUuid;
+      document.getElementById('cfg-bt-char').value = state.btUuid.characteristicUuid;
+      document.getElementById('header-store-name').textContent = state.settings.storeName;
+    }
+
+    // ==================== INISIALISASI EVENT LISTENERS ====================
+    function initEventListeners() {
+      // Tab switching (Desktop Top Tabs & Mobile Bottom Nav)
+      document.querySelectorAll('.tab-btn, .mobile-nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Floating Cart Bar scroll ke Keranjang di HP Android
+      const btnScrollToCart = document.getElementById('btn-scroll-to-cart');
+      if (btnScrollToCart) {
+        btnScrollToCart.addEventListener('click', () => {
+          const cartSection = document.getElementById('kasir-cart-section');
+          if (cartSection) {
+            cartSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            setTimeout(() => {
+              const inputBayar = document.getElementById('input-bayar');
+              if (inputBayar) inputBayar.focus();
+            }, 400);
+          }
+        });
+      }
+
+      // Bluetooth buttons
+      document.getElementById('btn-connect-bt').addEventListener('click', connectBluetoothPrinter);
+      document.getElementById('btn-test-bt').addEventListener('click', () => {
+        if (state.bluetooth.connected) {
+          printReceiptBluetooth(null);
+        } else {
+          showToast('Menampilkan pratinjau struk uji coba (Bluetooth belum terhubung).', 'info');
+          openReceiptModal(null);
+        }
+      });
+
+      // Kasir quick add & search
+      document.getElementById('select-rokok').addEventListener('change', updateSelectedRokokInfo);
+      document.getElementById('select-satuan').addEventListener('change', updateSelectedRokokInfo);
+      document.getElementById('kasir-search').addEventListener('input', renderKasirView);
+
+      document.getElementById('quick-add-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const prodId = document.getElementById('select-rokok').value;
+        const unit = document.getElementById('select-satuan').value;
+        const qty = document.getElementById('input-qty').value;
+        if (!prodId) {
+          showToast('Pilih nama rokok terlebih dahulu.', 'warning');
+          return;
+        }
+        quickAddCartItem(prodId, unit, qty);
+        document.getElementById('input-qty').value = '1';
+      });
+
+      // Keranjang & pembayaran
+      document.getElementById('btn-clear-cart').addEventListener('click', () => {
+        if (state.cart.length === 0) return;
+        state.cart = [];
+        document.getElementById('input-bayar').value = '';
+        renderCart();
+      });
+
+      document.getElementById('input-bayar').addEventListener('input', calculateChange);
+
+      document.querySelectorAll('.quick-pay-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.quickPay;
+          const total = getCartTotal();
+          const inputBayar = document.getElementById('input-bayar');
+          if (val === 'pas') {
+            inputBayar.value = total > 0 ? total : '';
+          } else {
+            inputBayar.value = Number(val);
+          }
+          calculateChange();
+        });
+      });
+
+      document.getElementById('btn-checkout').addEventListener('click', processCheckout);
+
+      // Produk CRUD form
+      document.getElementById('prod-pack-per-tim').addEventListener('input', updateTimCalcPreview);
+      document.getElementById('prod-stok-pack').addEventListener('input', updateTimCalcPreview);
+
+      document.getElementById('btn-add-tim-to-pack').addEventListener('click', () => {
+        const addTim = Math.max(0, Number(document.getElementById('helper-add-tim').value) || 0);
+        if (addTim <= 0) return;
+        const packPerTim = Math.max(1, Number(document.getElementById('prod-pack-per-tim').value) || 10);
+        const currentPack = Math.max(0, Number(document.getElementById('prod-stok-pack').value) || 0);
+        document.getElementById('prod-stok-pack').value = currentPack + addTim * packPerTim;
+        document.getElementById('helper-add-tim').value = '';
+        updateTimCalcPreview();
+        showToast(`Ditambahkan +${addTim} Tim (${addTim * packPerTim} Pack) ke input stok.`, 'info');
+      });
+
+      document.getElementById('btn-auto-harga-tim').addEventListener('click', () => {
+        const hargaPack = Math.max(0, Number(document.getElementById('prod-harga-pack').value) || 0);
+        const packPerTim = Math.max(1, Number(document.getElementById('prod-pack-per-tim').value) || 10);
+        document.getElementById('prod-harga-tim').value = hargaPack * packPerTim;
+      });
+
+      document.getElementById('btn-cancel-edit').addEventListener('click', resetProductForm);
+
+      document.getElementById('product-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('prod-id').value;
+        const name = document.getElementById('prod-name').value.trim();
+        const packPerTim = Math.max(1, Math.floor(Number(document.getElementById('prod-pack-per-tim').value) || 10));
+        const stokPack = Math.max(0, Math.floor(Number(document.getElementById('prod-stok-pack').value) || 0));
+        const hargaPack = Math.max(0, Number(document.getElementById('prod-harga-pack').value) || 0);
+        const hargaTim = Math.max(0, Number(document.getElementById('prod-harga-tim').value) || 0);
+
+        if (!name) {
+          showToast('Nama rokok wajib diisi.', 'warning');
+          return;
+        }
+
+        if (id) {
+          const idx = state.products.findIndex((p) => p.id === id);
+          if (idx >= 0) {
+            state.products[idx] = { id, name, packPerTim, stokPack, hargaPack, hargaTim };
+            showToast(`Data "${name}" berhasil diperbarui.`, 'success');
+          }
+        } else {
+          state.products.push({
+            id: 'prod-' + Date.now(),
+            name,
+            packPerTim,
+            stokPack,
+            hargaPack,
+            hargaTim,
+          });
+          showToast(`Rokok "${name}" berhasil ditambahkan.`, 'success');
+        }
+
+        saveProducts();
+        resetProductForm();
+        renderProductTable();
+        renderKasirView();
+      });
+
+      document.getElementById('product-filter-input').addEventListener('input', renderProductTable);
+
+      document.getElementById('btn-clear-all-products').addEventListener('click', () => {
+        if (state.products.length === 0) return;
+        showConfirm(
+          'Kosongkan Semua Data Rokok',
+          'Semua daftar rokok akan dihapus agar Anda bisa mengisi daftar rokok baru dari awal. Lanjutkan?',
+          () => {
+            state.products = [];
+            state.cart = [];
+            saveProducts();
+            renderProductTable();
+            renderKasirView();
+            showToast('Semua data produk rokok telah dikosongkan.', 'info');
+          }
+        );
+      });
+
+      // Omset Harian & Filter Tanggal
+      document.getElementById('filter-omset-date').addEventListener('change', renderDailyOmsetSection);
+      document.getElementById('btn-reset-omset-date').addEventListener('click', () => {
+        document.getElementById('filter-omset-date').value = '';
+        renderDailyOmsetSection();
+      });
+      document.getElementById('btn-print-today-recap-bt').addEventListener('click', () => {
+        printDailyRecapBluetooth(getLocalDateKey(new Date()));
+      });
+      document.getElementById('btn-print-today-recap-browser').addEventListener('click', () => {
+        printDailyRecapBrowser(getLocalDateKey(new Date()));
+      });
+      document.getElementById('btn-print-selected-recap-bt').addEventListener('click', () => {
+        const selected = document.getElementById('filter-omset-date').value || getLocalDateKey(new Date());
+        printDailyRecapBluetooth(selected);
+      });
+      document.getElementById('btn-print-selected-recap-browser').addEventListener('click', () => {
+        const selected = document.getElementById('filter-omset-date').value || getLocalDateKey(new Date());
+        printDailyRecapBrowser(selected);
+      });
+
+      // Riwayat
+      document.getElementById('btn-clear-history').addEventListener('click', () => {
+        if (state.history.length === 0) return;
+        showConfirm(
+          'Hapus Riwayat Transaksi',
+          'Semua riwayat transaksi & omset harian yang tersimpan di browser akan dihapus permanen. Lanjutkan?',
+          () => {
+            state.history = [];
+            state.activeReceipt = null;
+            saveHistory();
+            renderTodayOmsetSummary();
+            renderDailyOmsetSection();
+            renderHistoryList();
+            updateReceiptPreviewArea();
+            showToast('Riwayat transaksi berhasil dihapus.', 'info');
+          }
+        );
+      });
+
+      // Pengaturan Toko & UUID
+      document.getElementById('store-settings-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.settings.storeName =
+          document.getElementById('cfg-store-name').value.trim() || DEFAULT_SETTINGS.storeName;
+        state.settings.address = document.getElementById('cfg-store-address').value.trim();
+        state.settings.phone = document.getElementById('cfg-store-phone').value.trim();
+        state.settings.footer = document.getElementById('cfg-store-footer').value.trim();
+        state.settings.paperCols = Number(document.getElementById('cfg-paper-width').value) || 32;
+        saveSettings();
+        fillSettingsForm();
+        updateReceiptPreviewArea();
+        showToast('Pengaturan identitas toko disimpan.', 'success');
+      });
+
+      document.getElementById('btn-save-bt-uuid').addEventListener('click', () => {
+        const svc = document.getElementById('cfg-bt-service').value.trim();
+        const chr = document.getElementById('cfg-bt-char').value.trim();
+        if (!svc || !chr) {
+          showToast('Service UUID dan Characteristic UUID tidak boleh kosong.', 'warning');
+          return;
+        }
+        state.btUuid = { serviceUuid: svc, characteristicUuid: chr };
+        saveBtUuid();
+        showToast('UUID Bluetooth berhasil disimpan.', 'success');
+      });
+
+      document.getElementById('btn-reset-bt-uuid').addEventListener('click', () => {
+        state.btUuid = { ...DEFAULT_BT_UUIDS };
+        saveBtUuid();
+        fillSettingsForm();
+        showToast('UUID Bluetooth dikembalikan ke default.', 'info');
+      });
+
+      // Tombol cetak di tab pengaturan & modal
+      document.getElementById('btn-preview-print-browser').addEventListener('click', () => {
+        printReceiptBrowser(state.activeReceipt || state.history[0] || null);
+      });
+      document.getElementById('btn-preview-print-bt').addEventListener('click', () => {
+        printReceiptBluetooth(state.activeReceipt || state.history[0] || null);
+      });
+      document.getElementById('btn-copy-receipt-text').addEventListener('click', () => {
+        copyReceiptToClipboard(state.activeReceipt || state.history[0] || null);
+      });
+
+      document.getElementById('btn-close-receipt-modal').addEventListener('click', closeReceiptModal);
+      document.getElementById('modal-btn-print-bt').addEventListener('click', () => {
+        printReceiptBluetooth(state.activeReceipt);
+      });
+      document.getElementById('modal-btn-print-browser').addEventListener('click', () => {
+        printReceiptBrowser(state.activeReceipt);
+      });
+      document.getElementById('modal-btn-copy-text').addEventListener('click', () => {
+        copyReceiptToClipboard(state.activeReceipt);
+      });
+
+      // Modal konfirmasi
+      document.getElementById('confirm-btn-cancel').addEventListener('click', closeConfirmModal);
+      document.getElementById('confirm-btn-ok').addEventListener('click', () => {
+        const cb = state.confirmCallback;
+        closeConfirmModal();
+        if (typeof cb === 'function') cb();
+      });
+    }
+
+    // ==================== BOOTSTRAP APLIKASI ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadStateFromStorage();
+      fillSettingsForm();
+      updateBluetoothUI();
+      updateTimCalcPreview();
+      renderTodayOmsetSummary();
+      initEventListeners();
+      renderKasirView();
+      renderProductTable();
+      renderDailyOmsetSection();
+      renderHistoryList();
+      updateReceiptPreviewArea();
+    });
+  </script>
+</body>
+</html>
