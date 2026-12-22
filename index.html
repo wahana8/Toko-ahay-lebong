@@ -113,7 +113,7 @@
                         <div class="flex items-center justify-between flex-wrap gap-2 text-xs">
                             <div class="flex items-center gap-2">
                                 <span class="text-slate-500 font-medium">Satuan Jual:</span>
-                                <button onclick="setUnitMode('slop')" id="unit-slop" class="px-3 py-1 rounded-lg font-bold bg-amber-100 text-amber-800 border border-amber-300">Per Slop/Pak</button>
+                                <button onclick="setUnitMode('slop')" id="unit-slop" class="px-3 py-1 rounded-lg font-bold bg-amber-100 text-amber-800 border border-amber-300">Per Slop/Pack</button>
                                 <button onclick="setUnitMode('tim')" id="unit-tim" class="px-3 py-1 rounded-lg font-bold bg-slate-100 text-slate-600 border border-slate-200">Per Tim</button>
                             </div>
                             <span class="text-slate-400 hidden sm:inline">Klik produk untuk masuk keranjang</span>
@@ -189,7 +189,7 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                     <h2 class="text-xl font-bold text-slate-900">Manajemen Produk & Stok</h2>
-                    <p class="text-xs text-slate-500">Tambah/edit rokok secara manual. Stok otomatis berkurang dalam satuan Slop/Pak.</p>
+                    <p class="text-xs text-slate-500">Tambah/edit rokok secara manual. Stok otomatis berkurang dalam satuan Slop/pack.</p>
                 </div>
                 <button onclick="openProductModal()" class="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl shadow-sm text-sm flex items-center justify-center gap-2">
                     <i class="fa-solid fa-plus"></i> Tambah Rokok
@@ -479,7 +479,7 @@
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Stok Awal (Slop/Pak) *</label>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Stok Awal (Slop/Pack) *</label>
                         <input type="number" id="prod-stock" required min="0" value="10" class="w-full px-3 py-2 border rounded-xl text-sm">
                     </div>
                     <div>
@@ -491,7 +491,7 @@
                     <p class="text-xs font-bold text-emerald-800"><i class="fa-solid fa-tag mr-1"></i> Harga Eceran</p>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block text-[11px] text-emerald-700">Per Slop/Pak</label>
+                            <label class="block text-[11px] text-emerald-700">Per Slop/Pack</label>
                             <input type="number" id="prod-ecer-slop" required min="0" class="w-full px-2.5 py-1.5 border rounded-lg text-sm bg-white">
                         </div>
                         <div>
@@ -504,7 +504,7 @@
                     <p class="text-xs font-bold text-blue-800"><i class="fa-solid fa-tags mr-1"></i> Harga Grosiran</p>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block text-[11px] text-blue-700">Per Slop/Pak</label>
+                            <label class="block text-[11px] text-blue-700">Per Slop/Pack</label>
                             <input type="number" id="prod-grosir-slop" required min="0" class="w-full px-2.5 py-1.5 border rounded-lg text-sm bg-white">
                         </div>
                         <div>
